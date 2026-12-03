@@ -420,12 +420,54 @@ export const supabase = {
       }
     },
 
-    resetPasswordForEmail: async (_email: string, _options?: any): Promise<{ data: any; error: { message: string } | null }> => {
-      return { data: {}, error: null };
+    resetPasswordForEmail: async (
+      email: string,
+      options?: { redirectTo?: string }
+    ): Promise<{ data: any; error: { message: string } | null }> => {
+      try {
+        const res = await authClient.requestPasswordReset({
+          email,
+          redirectTo: options?.redirectTo,
+        });
+        if (res?.error) {
+          return {
+            data: null,
+            error: { message: res.error.message || "Failed to send reset link" },
+          };
+        }
+        return { data: res?.data ?? {}, error: null };
+      } catch (err: any) {
+        return {
+          data: null,
+          error: { message: err?.message || "Failed to send reset link" },
+        };
+      }
     },
 
-    updateUser: async (_attributes: any): Promise<{ data: any; error: { message: string } | null }> => {
-      return { data: {}, error: null };
+    updateUser: async (
+      attributes: { password?: string; token?: string }
+    ): Promise<{ data: any; error: { message: string } | null }> => {
+      try {
+        if (attributes.password && attributes.token) {
+          const res = await authClient.resetPassword({
+            newPassword: attributes.password,
+            token: attributes.token,
+          });
+          if (res?.error) {
+            return {
+              data: null,
+              error: { message: res.error.message || "Failed to reset password" },
+            };
+          }
+          return { data: res?.data ?? {}, error: null };
+        }
+        return { data: {}, error: null };
+      } catch (err: any) {
+        return {
+          data: null,
+          error: { message: err?.message || "Failed to update user" },
+        };
+      }
     },
 
     onAuthStateChange: (_callback: any) => {

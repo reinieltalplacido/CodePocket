@@ -171,6 +171,28 @@ body {
   contain-intrinsic-size: 320px;
 }
 
+@keyframes cpStarDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -30px, 0);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 170px, 0);
+  }
+}
+
+.cp-star-drift {
+  animation: cpStarDrift linear infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cp-backdrop-in,
   .cp-backdrop-out,
@@ -181,5 +203,10 @@ body {
   .cp-toast-out {
     animation-duration: 1ms !important;
     transform: none !important;
+  }
+
+  .cp-star-drift {
+    animation: none !important;
+    opacity: 0.5 !important;
   }
 }

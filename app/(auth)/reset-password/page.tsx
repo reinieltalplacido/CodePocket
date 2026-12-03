@@ -1,24 +1,32 @@
 "use client";
 
-import { FormEvent, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, Suspense, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import AuthShell from "@/components/AuthShell";
 import { supabase } from "@/lib/supabase-client";
 import { validatePassword } from "@/lib/validation";
-import { FiEye, FiEyeOff, FiAlertCircle, FiLoader, FiCheck, FiX, FiLock } from "react-icons/fi";
+import { useToast } from "@/contexts/ToastContext";
+import { FiAlertCircle, FiCheck, FiEye, FiEyeOff, FiLoader, FiX } from "react-icons/fi";
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { showToast } = useToast();
+
+  const token = searchParams.get("token");
+  const tokenError = searchParams.get("error");
+
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [passwordStrength, setPasswordStrength] = useState<'weak' | 'medium' | 'strong' | null>(null);
+  const [passwordStrength, setPasswordStrength] = useState<"weak" | "medium" | "strong" | null>(null);
 
   const handlePasswordChange = (value: string) => {
     setPassword(value);
-    
     if (value.length > 0) {
       const validation = validatePassword(value);
       setPasswordStrength(validation.strength || null);
@@ -31,23 +39,27 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setErrorMsg(null);
 
-    // Validate password
-    const passwordValidation = validatePassword(password);
-    if (!passwordValidation.valid) {
-      setErrorMsg(passwordValidation.error || 'Invalid password');
+    if (!token) {
+      setErrorMsg("Reset token is missing. Please request a new reset link.");
       return;
     }
 
-    // Check if passwords match
+    const passwordValidation = validatePassword(password);
+    if (!passwordValidation.valid) {
+      setErrorMsg(passwordValidation.error || "Invalid password");
+      return;
+    }
+
     if (password !== confirmPassword) {
-      setErrorMsg('Passwords do not match');
+      setErrorMsg("Passwords do not match");
       return;
     }
 
     setLoading(true);
 
     const { error } = await supabase.auth.updateUser({
-      password: password,
+      password,
+      token,
     });
 
     setLoading(false);
@@ -57,220 +69,208 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    // Success - redirect to dashboard
-    router.push("/dashboard");
+    showToast("Password updated. Sign in with your new password.", "success");
+    router.push("/login");
   };
 
-  return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 px-4">
-      {/* Animated background gradient orbs */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-40 -top-40 h-80 w-80 animate-pulse rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 h-80 w-80 animate-pulse rounded-full bg-blue-500/10 blur-3xl" style={{ animationDelay: "1s" }} />
-      </div>
+  const isInvalidToken = !token || Boolean(tokenError);
 
-      {/* Auth card */}
-      <div className="relative w-full max-w-md animate-fade-in">
-        <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-slate-900/90 to-slate-950/90 p-8 shadow-2xl backdrop-blur-xl">
-          {/* Header */}
-          <div className="mb-8 text-center">
-            <div className="mb-3 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/30">
-              <FiLock className="h-7 w-7 text-white" />
-            </div>
-            <h1 className="mb-2 bg-gradient-to-r from-white to-slate-300 bg-clip-text text-3xl font-bold text-transparent">
-              Reset Password
-            </h1>
-            <p className="text-sm text-slate-400">
-              Choose a new strong password for your account
+  return (
+    <AuthShell
+      title="Set a new password"
+      subtitle="Choose a strong password for your CodePocket account."
+      footer={
+        <Link
+          href="/login"
+          className="font-medium text-emerald-400 transition-colors hover:text-emerald-300"
+        >
+          Back to sign in
+        </Link>
+      }
+    >
+      {isInvalidToken ? (
+        <div className="space-y-4">
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/10 p-3.5"
+          >
+            <FiAlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <p className="text-sm text-red-300">
+              {tokenError === "INVALID_TOKEN"
+                ? "This password reset link is invalid or has expired."
+                : "Missing password reset token. Request a new reset link to continue."}
             </p>
           </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* New Password field */}
-            <div className="group">
-              <label className="mb-2 block text-sm font-medium text-slate-300">
-                New Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => handlePasswordChange(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 pr-12 text-sm text-white outline-none ring-emerald-500/40 transition-all placeholder:text-slate-500 hover:border-white/20 focus:border-emerald-500/50 focus:bg-white/10 focus:ring-4"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-slate-300"
-                >
-                  {showPassword ? (
-                    <FiEyeOff className="h-4 w-4" />
-                  ) : (
-                    <FiEye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-              
-              {/* Password strength indicator */}
-              {password.length > 0 && (
-                <div className="mt-2">
-                  <div className="flex gap-1">
-                    <div className={`h-1 flex-1 rounded-full transition-colors ${
-                      passwordStrength ? 'bg-red-500' : 'bg-white/10'
-                    }`} />
-                    <div className={`h-1 flex-1 rounded-full transition-colors ${
-                      passwordStrength === 'medium' || passwordStrength === 'strong' ? 'bg-yellow-500' : 'bg-white/10'
-                    }`} />
-                    <div className={`h-1 flex-1 rounded-full transition-colors ${
-                      passwordStrength === 'strong' ? 'bg-emerald-500' : 'bg-white/10'
-                    }`} />
-                  </div>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Strength: <span className={`font-medium ${
-                      passwordStrength === 'weak' ? 'text-red-400' :
-                      passwordStrength === 'medium' ? 'text-yellow-400' :
-                      'text-emerald-400'
-                    }`}>
-                      {passwordStrength || 'weak'}
-                    </span>
-                  </p>
+          <Link
+            href="/forgot-password"
+            className="flex min-h-[44px] w-full items-center justify-center rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-[#050608] transition-colors hover:bg-emerald-400"
+          >
+            Request New Reset Link
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label
+              htmlFor="reset-password"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
+            >
+              New Password
+            </label>
+            <div className="relative">
+              <input
+                id="reset-password"
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => handlePasswordChange(e.target.value)}
+                placeholder="Enter new password"
+                className="min-h-[44px] w-full rounded-lg border border-white/[0.1] bg-[#050608] py-2.5 pl-3.5 pr-11 text-sm text-slate-100 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-slate-200"
+              >
+                {showPassword ? (
+                  <FiEyeOff className="h-4 w-4" />
+                ) : (
+                  <FiEye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+
+            {password.length > 0 && (
+              <div className="mt-2.5 space-y-2">
+                <div className="flex gap-1">
+                  <div
+                    className={`h-1 flex-1 rounded-full ${
+                      passwordStrength ? "bg-red-500" : "bg-white/10"
+                    }`}
+                  />
+                  <div
+                    className={`h-1 flex-1 rounded-full ${
+                      passwordStrength === "medium" || passwordStrength === "strong"
+                        ? "bg-amber-400"
+                        : "bg-white/10"
+                    }`}
+                  />
+                  <div
+                    className={`h-1 flex-1 rounded-full ${
+                      passwordStrength === "strong" ? "bg-emerald-500" : "bg-white/10"
+                    }`}
+                  />
                 </div>
-              )}
-              
-              {/* Password requirements */}
-              <div className="mt-3 space-y-1">
-                <PasswordRequirement 
-                  met={password.length >= 8} 
-                  text="At least 8 characters" 
-                />
-                <PasswordRequirement 
-                  met={/[A-Z]/.test(password)} 
-                  text="One uppercase letter" 
-                />
-                <PasswordRequirement 
-                  met={/[a-z]/.test(password)} 
-                  text="One lowercase letter" 
-                />
-                <PasswordRequirement 
-                  met={/[0-9]/.test(password)} 
-                  text="One number" 
-                />
-                <PasswordRequirement 
-                  met={/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)} 
-                  text="One special character" 
-                />
-              </div>
-            </div>
-
-            {/* Confirm Password field */}
-            <div className="group">
-              <label className="mb-2 block text-sm font-medium text-slate-300">
-                Confirm Password
-              </label>
-              <div className="relative">
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className={`w-full rounded-lg border ${
-                    confirmPassword && password !== confirmPassword ? 'border-red-500/50' : 'border-white/10'
-                  } bg-white/5 px-4 py-3 pr-12 text-sm text-white outline-none ring-emerald-500/40 transition-all placeholder:text-slate-500 hover:border-white/20 focus:border-emerald-500/50 focus:bg-white/10 focus:ring-4`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-slate-300"
-                >
-                  {showConfirmPassword ? (
-                    <FiEyeOff className="h-4 w-4" />
-                  ) : (
-                    <FiEye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-              {confirmPassword && password !== confirmPassword && (
-                <p className="mt-1 text-xs text-red-400">Passwords do not match</p>
-              )}
-            </div>
-
-            {/* Error message */}
-            {errorMsg && (
-              <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 animate-shake">
-                <FiAlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-400" />
-                <p className="text-sm text-red-400">{errorMsg}</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <PasswordRequirement met={password.length >= 8} text="8+ characters" />
+                  <PasswordRequirement met={/[A-Z]/.test(password)} text="Uppercase letter" />
+                  <PasswordRequirement met={/[a-z]/.test(password)} text="Lowercase letter" />
+                  <PasswordRequirement met={/[0-9]/.test(password)} text="One number" />
+                  <PasswordRequirement
+                    met={/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)}
+                    text="Special character"
+                  />
+                </div>
               </div>
             )}
+          </div>
 
-            {/* Submit button */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative w-full overflow-hidden rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 px-4 py-3 text-sm font-semibold text-black shadow-lg shadow-emerald-500/25 transition-all hover:shadow-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none"
+          <div>
+            <label
+              htmlFor="reset-confirm-password"
+              className="mb-1.5 block text-xs font-medium text-slate-300"
             >
-              <span className="relative z-10 flex items-center justify-center gap-2">
-                {loading ? (
-                  <>
-                    <FiLoader className="h-4 w-4 animate-spin" />
-                    Resetting...
-                  </>
+              Confirm Password
+            </label>
+            <div className="relative">
+              <input
+                id="reset-confirm-password"
+                type={showConfirmPassword ? "text" : "password"}
+                required
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+                className={`min-h-[44px] w-full rounded-lg border bg-[#050608] py-2.5 pl-3.5 pr-11 text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none ${
+                  confirmPassword && password !== confirmPassword
+                    ? "border-red-500/60 focus:border-red-400"
+                    : "border-white/[0.1] focus:border-emerald-500"
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-slate-200"
+              >
+                {showConfirmPassword ? (
+                  <FiEyeOff className="h-4 w-4" />
                 ) : (
-                  "Reset Password"
+                  <FiEye className="h-4 w-4" />
                 )}
-              </span>
-              <div className="absolute inset-0 -z-0 bg-gradient-to-r from-emerald-400 to-emerald-500 opacity-0 transition-opacity group-hover:opacity-100" />
-            </button>
-          </form>
-        </div>
-      </div>
+              </button>
+            </div>
+            {confirmPassword && password !== confirmPassword && (
+              <p className="mt-1 text-xs text-red-400">Passwords do not match</p>
+            )}
+          </div>
 
-      {/* CSS for animations */}
-      <style jsx>{`
-        @keyframes fade-in {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
+          {errorMsg && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/10 p-3"
+            >
+              <FiAlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+              <p className="text-sm text-red-300">{errorMsg}</p>
+            </div>
+          )}
 
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          25% { transform: translateX(-4px); }
-          75% { transform: translateX(4px); }
-        }
-
-        .animate-fade-in {
-          animation: fade-in 0.5s ease-out;
-        }
-
-        .animate-shake {
-          animation: shake 0.3s ease-in-out;
-        }
-      `}</style>
-    </main>
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-[#050608] transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? (
+              <>
+                <FiLoader className="h-4 w-4 animate-spin" />
+                <span>Updating password...</span>
+              </>
+            ) : (
+              "Update Password"
+            )}
+          </button>
+        </form>
+      )}
+    </AuthShell>
   );
 }
 
-// Helper component for password requirements
+export default function ResetPasswordPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center bg-[#050608] text-sm text-slate-400">
+          Loading reset form...
+        </div>
+      }
+    >
+      <ResetPasswordContent />
+    </Suspense>
+  );
+}
+
 function PasswordRequirement({ met, text }: { met: boolean; text: string }) {
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex items-center gap-1.5 text-xs">
       {met ? (
-        <FiCheck className="h-3 w-3 text-emerald-400" />
+        <FiCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
       ) : (
-        <FiX className="h-3 w-3 text-slate-500" />
+        <FiX className="h-3.5 w-3.5 shrink-0 text-slate-400" />
       )}
-      <span className={met ? 'text-emerald-400' : 'text-slate-500'}>
-        {text}
-      </span>
+      <span className={met ? "text-emerald-400" : "text-slate-400"}>{text}</span>
     </div>
   );
 }

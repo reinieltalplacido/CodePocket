@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import { Analytics } from "@vercel/analytics/react";
 import { ToastProvider } from "@/contexts/ToastContext";
 import "./globals.css";
@@ -8,6 +8,13 @@ const bricolageDisplay = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+});
+
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-serif",
+  subsets: ["latin"],
+  weight: ["400"],
+  style: ["normal", "italic"],
 });
 
 const geistSans = Geist({
@@ -61,7 +68,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${bricolageDisplay.variable} ${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${bricolageDisplay.variable} ${instrumentSerif.variable} ${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <ToastProvider>
           {children}
